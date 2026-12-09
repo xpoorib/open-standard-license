@@ -168,6 +168,102 @@ describe('individual rule behaviour', () => {
     }
   });
 
+  it('ci/workflow-safety catches injection inside multi-line run blocks', async () => {
+    const project = await createTempProject();
+    try {
+      await writeCompliantProject(project);
+      await project.write(
+        '.github/workflows/inject.yml',
+        [
+          'name: Inject',
+          'on: [issues]',
+          'permissions:',
+          '  contents: read',
+          'jobs:',
+          '  x:',
+          '    runs-on: ubuntu-latest',
+          '    steps:',
+          '      - run: |',
+          '          echo "processing"',
+          '          echo "${{ github.event.issue.title }}"',
+          '',
+        ].join('\n'),
+      );
+      const result = await findRule('ci/workflow-safety')?.evaluate(
+        new (await import('../src/context.js')).ProjectContext(project.root),
+      );
+      expect(result?.status).toBe('FAIL');
+      const injection = result?.findings.find((finding) => finding.code === 'CI_SCRIPT_INJECTION');
+      expect(injection?.line).toBe(11);
+    } finally {
+      await project.cleanup();
+    }
+  });
+
+  it('ci/workflow-safety accepts event data passed through env', async () => {
+    const project = await createTempProject();
+    try {
+      await writeCompliantProject(project);
+      await project.write(
+        '.github/workflows/safe.yml',
+        [
+          'name: Safe',
+          'on: [issues]',
+          'permissions:',
+          '  contents: read',
+          'jobs:',
+          '  x:',
+          '    runs-on: ubuntu-latest',
+          '    env:',
+          '      TITLE: ${{ github.event.issue.title }}',
+          '    steps:',
+          '      - run: |',
+          '          printf "%s\\n" "$TITLE"',
+          '',
+        ].join('\n'),
+      );
+      const result = await findRule('ci/workflow-safety')?.evaluate(
+        new (await import('../src/context.js')).ProjectContext(project.root),
+      );
+      expect(result?.status).toBe('PASS');
+    } finally {
+      await project.cleanup();
+    }
+  });
+
+  it('ci/workflow-safety flags a string workflow input used in run:', async () => {
+    const project = await createTempProject();
+    try {
+      await writeCompliantProject(project);
+      await project.write(
+        '.github/workflows/reusable.yml',
+        [
+          'name: Reusable',
+          'on:',
+          '  workflow_call:',
+          '    inputs:',
+          '      build-command:',
+          '        type: string',
+          'permissions:',
+          '  contents: read',
+          'jobs:',
+          '  x:',
+          '    runs-on: ubuntu-latest',
+          '    steps:',
+          '      - run: ${{ inputs.build-command }}',
+          '',
+        ].join('\n'),
+      );
+      const result = await findRule('ci/workflow-safety')?.evaluate(
+        new (await import('../src/context.js')).ProjectContext(project.root),
+      );
+      expect(result?.status).toBe('FAIL');
+      expect(result?.findings.some((finding) => finding.code === 'CI_SCRIPT_INJECTION')).toBe(true);
+    } finally {
+      await project.cleanup();
+    }
+  });
+
   it('license/source-headers warns on a conflicting SPDX header', async () => {
     const project = await createTempProject();
     try {

@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+import { tmpdir } from 'node:os';
 import { readFile } from 'node:fs/promises';
 import { promisify } from 'node:util';
 import path from 'node:path';
@@ -258,4 +259,31 @@ describe('schema validation of reports', () => {
     });
     expect(valid).toBe(false);
   });
+});
+
+describe('committed example build output', () => {
+  it('is reproducible from source with the TypeScript compiler', async () => {
+    const exampleRoot = path.join(repositoryRoot, 'examples/compliant-project');
+    const { mkdtemp } = await import('node:fs/promises');
+    const outputDirectory = await mkdtemp(path.join(tmpdir(), 'osl-example-'));
+    try {
+      await execFileAsync(
+        process.execPath,
+        [
+          path.join(repositoryRoot, 'node_modules/typescript/bin/tsc'),
+          '-p',
+          path.join(exampleRoot, 'tsconfig.json'),
+          '--outDir',
+          outputDirectory,
+        ],
+        { cwd: exampleRoot },
+      );
+      const compiled = await readFile(path.join(outputDirectory, 'index.js'), 'utf8');
+      const committed = await readFile(path.join(exampleRoot, 'dist/index.js'), 'utf8');
+      expect(compiled).toBe(committed);
+    } finally {
+      const { rm } = await import('node:fs/promises');
+      await rm(outputDirectory, { recursive: true, force: true });
+    }
+  }, 60_000);
 });

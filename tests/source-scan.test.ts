@@ -115,6 +115,44 @@ describe('detectPlaceholders', () => {
 });
 
 describe('detectMockOnlyModule', () => {
+  it('flags a purpose-named NotImplementedError thrown with no arguments', () => {
+    expect(detectPlaceholders('export function pay() { throw new NotImplementedError(); }')).toEqual(
+      expect.arrayContaining([expect.objectContaining({ kind: 'not-implemented-error' })]),
+    );
+  });
+
+  it('does not flag a purpose-named error class declared and used honestly', () => {
+    const source = [
+      'export class UnsupportedFormatError extends Error {',
+      '  public constructor(format: string) { super(`Unsupported format: ${format}`); }',
+      '}',
+      'export function parse(format: string) {',
+      '  if (format !== "json") { throw new UnsupportedFormatError(format); }',
+      '  return JSON.parse("{}");',
+      '}',
+    ].join('\n');
+    expect(detectPlaceholders(source)).toHaveLength(0);
+  });
+
+  it('flags assert.fail and assert(false) in exported code', () => {
+    expect(detectPlaceholders('export function f() { assert.fail("TODO"); }')).not.toHaveLength(0);
+    expect(detectPlaceholders('export function f() { assert(false); }')).not.toHaveLength(0);
+  });
+
+  it('accepts a real thrown domain error and an empty catch block', () => {
+    const source = [
+      'export function safeDivide(left: number, right: number): number {',
+      '  if (right === 0) { throw new RangeError("division by zero"); }',
+      '  try { return left / right; } catch { return 0; }',
+      '}',
+    ].join('\n');
+    expect(detectPlaceholders(source)).toHaveLength(0);
+  });
+
+  it('accepts an empty interface (no runtime promise)', () => {
+    expect(detectPlaceholders('export interface Props {}')).toHaveLength(0);
+  });
+
   it('detects a module exporting only mock constants', () => {
     expect(detectMockOnlyModule(`export const mockUser = { id: 1 };\nexport const fakeTotal = 42;\n`)).toBeDefined();
   });

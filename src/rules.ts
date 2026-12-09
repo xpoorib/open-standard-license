@@ -1230,15 +1230,56 @@ const workflowSafetyRule: Rule = {
             );
           }
         }
-        if (/\$\{\{\s*github\.event\.(?:issue|pull_request|comment|review|discussion)\.[\w.]*title\s*\}\}/.test(line) && /\brun:/.test(line)) {
-          findings.push(
-            finding(
-              file.path,
-              'CI_SCRIPT_INJECTION',
-              'Untrusted event data is interpolated into a shell command (script injection risk). Use an environment variable.',
-              { line: index + 1, excerpt: line.trim() },
-            ),
-          );
+        // Script injection: untrusted event data must never reach the shell.
+        // A `run:` step may be a single line, a `run: |` block, or a `run: >`
+        // folded block, so track the block's indentation and inspect every line
+        // it contains rather than only the line with `run:`.
+        // `github.head_ref` comes from the fork's branch name, and every
+        // `github.event.*` field except a small set of repository-controlled
+        // ones is attacker-controlled. `inputs.*` is trusted only for `type:
+        // boolean` (validated by Actions), never for `string`.
+        const injectionPattern =
+          /\$\{\{\s*github\.head_ref\s*\}\}|\$\{\{\s*github\.event\.(?:issue|pull_request|comment|review|discussion|head_commit|commits)[\w.]*\s*\}\}|\$\{\{\s*(?:inputs|github\.event\.inputs)\.[\w-]*(?:command|title|body|name|message|branch|label|path|ref)[\w-]*\s*\}\}/i;
+        const run = /^(\s*)(?:-\s*)?run:\s*(?:(\||>)[-+]?\s*)?(.*)$/.exec(line);
+        if (run !== null) {
+          const indent = (run[1] ?? '').length + (line.trimStart().startsWith('-') ? 2 : 0);
+          const blockStart = run[2] !== undefined ? index + 1 : index;
+          const inline = run[3] ?? '';
+          const isBlock = run[2] !== undefined;
+          const lastLine = isBlock
+            ? (() => {
+                let end = index;
+                for (let scan = index + 1; scan < lines.length; scan += 1) {
+                  const candidate = lines[scan] ?? '';
+                  if (candidate.trim().length === 0) {
+                    end = scan;
+                    continue;
+                  }
+                  const candidateIndent = candidate.length - candidate.trimStart().length;
+                  if (candidateIndent <= indent) {
+                    break;
+                  }
+                  end = scan;
+                }
+                return end;
+              })()
+            : index;
+          for (let stepLine = blockStart; stepLine <= lastLine && stepLine < lines.length; stepLine += 1) {
+            const candidate = stepLine === index ? inline : lines[stepLine] ?? '';
+            if (!injectionPattern.test(candidate)) {
+              continue;
+            }
+            findings.push(
+              finding(
+                file.path,
+                'CI_SCRIPT_INJECTION',
+                'Untrusted event data is interpolated into a shell command (script injection risk). Pass it through an environment variable instead.',
+                { line: stepLine + 1, excerpt: candidate.trim() },
+              ),
+            );
+            break;
+          }
+          continue;
         }
       }
       if (!/^permissions:/m.test(read.content) && !/^on:\s*\n[\s\S]*?\bpermissions:/m.test(read.content)) {

@@ -100,25 +100,33 @@ jobs:
         run: |
           if [ -f package-lock.json ]; then npm ci --ignore-scripts; fi
 
+      # Passed through the environment rather than interpolated into `run:`,
+      # so a crafted input cannot inject shell syntax (ci/workflow-safety).
       - name: Build before checking
         if: inputs.build-command != ''
-        run: ${{ inputs.build-command }}
+        shell: bash
+        env:
+          BUILD_COMMAND: ${{ inputs.build-command }}
+        run: eval "$BUILD_COMMAND"
 
       - name: Run the OSL checker
         id: check
         shell: bash
+        env:
+          OSL_VERSION: ${{ inputs.osl-version }}
+          STRICT: ${{ inputs.strict }}
         run: |
           set +e
           args=(check --format json --output osl-report.json)
-          if [ "${{ inputs.strict }}" = "true" ]; then args+=(--strict); fi
-          npx -y "open-standard-license@${{ inputs.osl-version }}" "${args[@]}"
+          if [ "$STRICT" = "true" ]; then args+=(--strict); fi
+          npx -y "open-standard-license@${OSL_VERSION}" "${args[@]}"
           code=$?
           set -e
           echo "report-path=osl-report.json" >> "$GITHUB_OUTPUT"
           if [ -f osl-report.json ]; then
             status=$(node -p "require('./osl-report.json').summary.status")
             echo "status=$status" >> "$GITHUB_OUTPUT"
-            npx -y "open-standard-license@${{ inputs.osl-version }}" check --format markdown >> "$GITHUB_STEP_SUMMARY" || true
+            npx -y "open-standard-license@${OSL_VERSION}" check --format markdown >> "$GITHUB_STEP_SUMMARY" || true
           else
             echo "status=FAIL" >> "$GITHUB_OUTPUT"
             echo "::error::The checker did not produce a report (exit code $code)."

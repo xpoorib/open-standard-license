@@ -333,7 +333,17 @@ const NOT_IMPLEMENTED_ASSIGNMENT = new RegExp(
   'i',
 );
 
-const ASSERT_FAIL = /\bassert(?:\.(?:fail|ok\s*\(\s*false))?\s*\(\s*false\b|\bunreachable\s*\(\s*['"`][^'"`]*(?:implement|todo|stub)/i;
+/**
+ * A purpose-named error class thrown with no arguments, e.g.
+ * `throw new NotImplementedError()`. This is a placeholder unless the class is
+ * declared in the same file (in which case its own message/behaviour is what
+ * matters, and the throw is an honest refusal).
+ */
+const NOT_IMPLEMENTED_ERROR_CLASS =
+  /\bthrow\s+new\s+(?:[\w$]+\.)*[\w$]*(?:NotImplemented|Unimplemented|NotSupported|TODO|TODOError)[\w$]*\s*\(\s*\)/i;
+
+const ASSERT_FAIL =
+  /\bassert\.(?:fail|ok\s*\(\s*false)\s*\(|\bassert\s*\(\s*false\b|\bunreachable\s*\(\s*['"`][^'"`]*(?:implement|todo|stub)/i;
 
 /** Describes one placeholder occurrence. */
 export interface PlaceholderMatch {
@@ -385,11 +395,26 @@ export function detectPlaceholders(
   const { comments, codeWithoutComments } = extractComments(source);
   const matches: PlaceholderMatch[] = [];
 
-  const notImplementedIndex = findFirstIndex(codeWithoutComments, [
-    NOT_IMPLEMENTED_CALL,
-    NOT_IMPLEMENTED_ASSIGNMENT,
-    ASSERT_FAIL,
-  ]);
+  const declaredErrorClasses = new Set<string>();
+  for (const declaration of codeWithoutComments.matchAll(
+    /\bclass\s+([A-Za-z_][\w$]*)\s+extends\s+(?:[\w$.]+)?Error\b/g,
+  )) {
+    const name = declaration[1];
+    if (name !== undefined) {
+      declaredErrorClasses.add(name);
+    }
+  }
+  const errorClassIndex = findFirstIndex(codeWithoutComments, [NOT_IMPLEMENTED_ERROR_CLASS]);
+  const declaredErrorIsThrownHere =
+    errorClassIndex !== undefined &&
+    [...declaredErrorClasses].some((name) =>
+      new RegExp(String.raw`\bthrow\s+new\s+(?:[\w$]+\.)*${name}\s*\(`).test(codeWithoutComments),
+    );
+
+  const notImplementedIndex =
+    errorClassIndex !== undefined && !declaredErrorIsThrownHere
+      ? errorClassIndex
+      : findFirstIndex(codeWithoutComments, [NOT_IMPLEMENTED_CALL, NOT_IMPLEMENTED_ASSIGNMENT, ASSERT_FAIL]);
   if (notImplementedIndex !== undefined) {
     matches.push({
       kind: 'not-implemented-error',

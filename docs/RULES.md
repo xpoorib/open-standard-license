@@ -189,6 +189,14 @@ export function computeTotal(items: Item[]): number {
 examples, scripts and documentation as WARNINGs so they are visible in review. A project may be
 fully compliant with hundreds of these; they do not fail compliance.
 
+| Finding code | Cause |
+| --- | --- |
+| `ADVISORY_MARKER` | a tracked incomplete-work note in a non-production file |
+| `ADVISORY_MARKER_MENTION` | the marker appears quoted/inline-code as an example (e.g. this documentation) |
+
+Both codes are WARNINGs only. They distinguish "we owe work here" from "we are talking about the
+marker", so the report does not overstate what it found.
+
 Rationale for the split: a roadmap item in a README ("TODO: support Node 20") is legitimate
 planning, while the same marker on shipped code is a gap. Treating both identically would produce
 misleading results, which OBS-002's spirit forbids.
@@ -308,7 +316,7 @@ Workflows that exist but only run tests are reported with `CI_WORKFLOW_NOT_COMPL
 | `CI_UNPINNED_ACTION` | `uses: actions/checkout@v4` with no SHA and no version comment; local `./` actions are exempt |
 | `CI_PERMISSIONS_MISSING` | no top-level `permissions:` block |
 | `CI_PERMISSIONS_WRITE_ALL` | `write-all` |
-| `CI_SCRIPT_INJECTION` | `${{ github.event.issue.title }}` (or similar) interpolated into a `run:` command |
+| `CI_SCRIPT_INJECTION` | untrusted data (`github.event.*`, `github.head_ref`, string `inputs.*`) interpolated into a `run:` command, including inside multi-line `run: \|` blocks |
 | `CI_PULL_REQUEST_TARGET_CHECKOUT` | `pull_request_target` + `actions/checkout`, which exposes secrets to fork PRs |
 
 A reference that is pinned to a SHA **together with** a `# vX.Y.Z` comment passes — that is exactly

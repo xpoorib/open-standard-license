@@ -212,7 +212,7 @@ comment.
 | Rule | What it checks |
 | --- | --- |
 | `ci/workflow-present` | at least one workflow runs OSL (or `scripts/compliance.ts` / `npm run compliance`) |
-| `ci/workflow-safety` | pinned actions, `permissions:`, no `write-all`, no script injection of event data, no `pull_request_target` + checkout |
+| `ci/workflow-safety` | pinned actions, `permissions:`, no `write-all`, no script injection of untrusted event or string-input data (including inside multi-line `run:` blocks), no `pull_request_target` + checkout |
 
 These are **static** checks. They prove the configuration is sound, not that a workflow ran; the
 Actions run page is the source of truth for execution. This repository's workflows were validated
