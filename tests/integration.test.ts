@@ -1,9 +1,9 @@
 import { execFile } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { readFile } from 'node:fs/promises';
-import { promisify } from 'node:util';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 
 import { describe, expect, it } from 'vitest';
 // `ajv` 8 ships an ESM/CJS interop quirk: the CJS default export is the class.
@@ -17,27 +17,6 @@ import type { ComplianceReport } from '../src/types.js';
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const execFileAsync = promisify(execFile);
 
-/**
- * Build the package once per test run. The repository's own compliance check
- * verifies that declared exports exist on disk, and `npm test` must be
- * meaningful on a fresh clone, so the build is a test prerequisite rather than
- * an assumed side effect.
- */
-async function ensureBuilt(): Promise<void> {
-  const present = await readFile(path.join(repositoryRoot, 'dist/types/index.d.ts')).then(
-    () => true,
-    () => false,
-  );
-  if (present) {
-    return;
-  }
-  await execFileAsync(process.execPath, [path.join(repositoryRoot, 'node_modules/typescript/bin/tsc'), '-p', 'tsconfig.build.esm.json'], {
-    cwd: repositoryRoot,
-  });
-  await execFileAsync(process.execPath, [path.join(repositoryRoot, 'node_modules/typescript/bin/tsc'), '-p', 'tsconfig.build.types.json'], {
-    cwd: repositoryRoot,
-  });
-}
 
 async function readPackageJson(): Promise<{ name: string; version: string; license: string }> {
   return JSON.parse(await readFile(path.join(repositoryRoot, 'package.json'), 'utf8')) as {
@@ -182,7 +161,6 @@ describe('examples/non-compliant-project', () => {
 
 describe('this repository passes its own standard', () => {
   it('is OSL-compliant after the build artefacts exist', async () => {
-    await ensureBuilt();
     const report = await checkProject({ root: repositoryRoot });
     const problems = report.rules
       .filter((rule) => rule.status === 'FAIL')

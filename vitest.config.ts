@@ -3,6 +3,7 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   test: {
     include: ['tests/**/*.test.ts'],
+    globalSetup: ['./tests/global-setup.ts'],
     environment: 'node',
     reporters: ['default'],
     // Rule isolation matters: a crash in one suite must not hide failures in
