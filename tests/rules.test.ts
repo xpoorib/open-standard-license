@@ -193,7 +193,7 @@ describe('individual rule behaviour', () => {
         new (await import('../src/context.js')).ProjectContext(project.root),
       );
       expect(result?.status).toBe('FAIL');
-      const injection = result?.findings.find((finding) => finding.code === 'CI_SCRIPT_INJECTION');
+      const injection = (result?.findings ?? []).find((finding) => finding.code === 'CI_SCRIPT_INJECTION');
       expect(injection?.line).toBe(11);
     } finally {
       await project.cleanup();
@@ -258,7 +258,7 @@ describe('individual rule behaviour', () => {
         new (await import('../src/context.js')).ProjectContext(project.root),
       );
       expect(result?.status).toBe('FAIL');
-      expect(result?.findings.some((finding) => finding.code === 'CI_SCRIPT_INJECTION')).toBe(true);
+      expect((result?.findings ?? []).some((finding) => finding.code === 'CI_SCRIPT_INJECTION')).toBe(true);
     } finally {
       await project.cleanup();
     }
