@@ -13,6 +13,8 @@ import path from 'node:path';
 import { LICENSE_FILE_NAMES, README_FILE_NAMES } from './constants.js';
 import {
   DEFAULT_IGNORED_DIRECTORIES,
+  expandBraces,
+  globToRegExp,
   parseJsonSafe,
   pathExists,
   readTextFileSafe,
@@ -66,13 +68,27 @@ export interface FileScan {
   skippedSymlinks: string[];
 }
 
+export interface ScanFilters {
+  /** Extra globs appended to every rule's `exclude` list. */
+  exclude?: readonly string[];
+  /** When non-empty, every scanned file must match at least one glob. */
+  include?: readonly string[];
+}
+
 export class ProjectContext {
   /** Absolute, resolved project root. */
   public readonly root: string;
   private readonly cache = new Map<string, unknown>();
+  private readonly filters: ScanFilters;
 
-  public constructor(root: string) {
+  public constructor(root: string, filters: ScanFilters = {}) {
     this.root = path.resolve(root);
+    this.filters = filters;
+  }
+
+  /** The effective user filters (used by tests and the report). */
+  public scanFilters(): ScanFilters {
+    return this.filters;
   }
 
   private memo<T>(key: string, load: () => Promise<T>): Promise<T> {
@@ -255,18 +271,42 @@ export class ProjectContext {
    * pruned: rules that inspect *source* must not be confused by generated code.
    * Rules asking "what is committed?" pass `{ includeBuildOutput: true }` so
    * that a committed build directory is visible to them.
+   *
+   * `scope` tells the context whether the user's `include` configuration should
+   * apply to this scan. A user include narrows *code* scans (so a project can
+   * say "only `src/` is shipped code"), but it must never hide repository-level
+   * evidence such as the license, CI workflows or a README — doing so would
+   * produce misleading failures unrelated to the user's intent.
    */
   public scan(
     include: readonly string[],
     exclude: readonly string[],
-    options: { includeBuildOutput?: boolean } = {},
+    options: { includeBuildOutput?: boolean; scope?: 'code' | 'repository' } = {},
   ): Promise<FileScan> {
     const includeBuildOutput = options.includeBuildOutput === true;
-    const key = `scan:${include.join('\u0000')}:${exclude.join('\u0000')}:${includeBuildOutput ? 'with-build' : 'source'}`;
+    // User filters narrow a scan; they can never widen it:
+    //  - a rule's own `include` is the ceiling (a rule that reads workflows
+    //    must never be pointed at unrelated data files by user config);
+    //  - the user `exclude` is always added;
+    //  - a user `include` is applied as an additional exclusion of everything
+    //    that does not match it, so the effective set is rule-patterns ∩
+    //    user-patterns.
+    const applyUserInclude = (options.scope ?? 'code') === 'code';
+    const userInclude = applyUserInclude
+      ? (this.filters.include ?? []).flatMap((pattern) => expandBraces(pattern))
+      : [];
+    const userIncludeMatchers = userInclude.map(globToRegExp);
+    const effectiveExclude = [...exclude, ...(this.filters.exclude ?? [])];
+    const filter =
+      userIncludeMatchers.length > 0
+        ? (relativePath: string) => userIncludeMatchers.some((matcher) => matcher.test(relativePath))
+        : undefined;
+    const key = `scan:${include.join('\u0000')}:${effectiveExclude.join('\u0000')}:${includeBuildOutput ? 'with-build' : 'source'}`;
     return this.memo(key, async () => {
       const walkOptions: WalkOptions = {
         include,
-        exclude,
+        exclude: effectiveExclude,
+        ...(filter === undefined ? {} : { filter }),
         ignoreDirectories: includeBuildOutput
           ? DEFAULT_IGNORED_DIRECTORIES.filter(
               (directory) => !['dist', 'build', 'out'].includes(directory),

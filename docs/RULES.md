@@ -339,6 +339,11 @@ Configuration is read from `osl.config.json` (preferred) or the `osl` field of `
 
 Semantics:
 
+- `include` narrows **code** scans only. It never hides repository evidence (license, CI workflows,
+  README, `.gitignore`, secrets), because doing so would make unrelated rules fail for reasons the
+  user did not ask for. Excluding a directory from code analysis but still failing "no workflows
+  found" would be a misleading result.
+- `exclude` applies to every scan.
 - `off` → the rule reports `NOT_APPLICABLE` (explicitly skipped, never silently);
 - `warn` → a FAIL is downgraded to WARNING;
 - `fail` → a WARNING is upgraded to FAIL.

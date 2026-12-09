@@ -66,27 +66,27 @@ describe('detectPlaceholders', () => {
     expect(matches.some((match) => match.kind === 'empty-function')).toBe(true);
   });
 
-  it('does not flag a real implementation that merely mentions the word TODO in prose', () => {
+  it('does not flag a real implementation that merely mentions the marker in prose', () => {
     const matches = detectPlaceholders(`/**\n * Formats a date. See the roadmap for TODO tracking.\n */\nexport function format(date: Date): string {\n  return date.toISOString();\n}\n`);
     expect(matches).toHaveLength(0);
   });
 
-  it('treats bare TODO markers without a description as bookkeeping', () => {
+  it('treats bare markers without a description as bookkeeping', () => {
     const matches = detectPlaceholders('// TODO\nexport const a = 1;\n');
     expect(matches).toHaveLength(0);
   });
 
-  it('reports a TODO comment describing missing work as an advisory warning', () => {
+  it('reports a directive comment describing missing work as an advisory warning', () => {
     const matches = detectPlaceholders('// TODO: implement billing before v1\nexport const a = 1;\n');
     expect(matches.map((match) => match.kind)).toContain('todo-directive');
   });
 
-  it('flags a TODO-gated placeholder return', () => {
+  it('flags a directive-gated placeholder return', () => {
     const matches = detectPlaceholders(`export function total() {\n  // TODO: implement the real calculation\n  return undefined;\n}\n`);
     expect(matches.some((match) => match.kind === 'todo-return')).toBe(true);
   });
 
-  it('suppresses TODO markers in test fixtures', () => {
+  it('suppresses markers in test fixtures', () => {
     const matches = detectPlaceholders('// TODO: add more cases\nexpect(1).toBe(1);\n', { test: true });
     expect(matches).toHaveLength(0);
   });

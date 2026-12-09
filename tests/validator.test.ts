@@ -233,7 +233,7 @@ describe('checkProject — warning and N/A semantics', () => {
     }
   });
 
-  it('does not fail a project merely for the word TODO in documentation', async () => {
+  it('does not fail a project for an explanatory marker mention in documentation', async () => {
     const project = await createTempProject();
     try {
       await writeCompliantProject(project, {
@@ -276,6 +276,48 @@ describe('checkProject — configuration', () => {
       });
       expect(rule(report, 'license/file-present').status).toBe('PASS');
       expect(report.errors.join('\n')).toContain('cannot be set to "off"');
+    } finally {
+      await project.cleanup();
+    }
+  });
+
+  it('applies exclude globs to every scan', async () => {
+    const project = await createTempProject();
+    try {
+      await writeCompliantProject(project);
+      // A placeholder in a generated file that the project excludes on purpose.
+      await project.write('src/generated/client.ts', "export function generated() {\n  throw new Error('not implemented');\n}\n");
+      const withoutExclude = await checkProject({ root: project.root });
+      expect(rule(withoutExclude, 'placeholder/production-code').status).toBe('FAIL');
+
+      const withExclude = await checkProject({
+        root: project.root,
+        config: { exclude: ['src/generated/**'] },
+      });
+      expect(rule(withExclude, 'placeholder/production-code').status).toBe('PASS');
+      expect(withExclude.appliedConfig.exclude).toEqual(['src/generated/**']);
+    } finally {
+      await project.cleanup();
+    }
+  });
+
+  it('applies include globs as a narrowing filter, never a widening one', async () => {
+    const project = await createTempProject();
+    try {
+      await writeCompliantProject(project);
+      await project.write('lib/shipped.ts', "export function shipped() {\n  throw new Error('not implemented');\n}\n");
+      const narrowed = await checkProject({
+        root: project.root,
+        config: { include: ['lib/**'] },
+      });
+      const result = rule(narrowed, 'placeholder/production-code');
+      expect(result.status).toBe('FAIL');
+      expect(result.findings.map((finding) => finding.file)).toEqual(['lib/shipped.ts']);
+
+      // An include glob must not make a rule read files outside its remit:
+      // the workflow rule still only looks at .github/workflows.
+      const workflows = rule(narrowed, 'ci/workflow-present');
+      expect(workflows.status).toBe('PASS');
     } finally {
       await project.cleanup();
     }

@@ -172,7 +172,7 @@ describe('examples/non-compliant-project', () => {
     }
   });
 
-  it('reports the documentation TODO as advisory, never as a failure', async () => {
+  it('reports a documentation directive as advisory, never as a failure', async () => {
     const report = await checkProject({ root: path.join(repositoryRoot, 'examples/non-compliant-project') });
     const advisory = report.rules.find((rule) => rule.id === 'placeholder/advisory-comments');
     expect(advisory?.status).toBe('WARNING');

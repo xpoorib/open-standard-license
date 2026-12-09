@@ -213,10 +213,16 @@ export async function checkProject(options: CheckOptions = {}): Promise<Complian
   }
   const strict = options.strict === true;
   const root = options.root ?? process.cwd();
-  const context = new ProjectContext(root);
-  await context.assertUsable();
+  const discoveryContext = new ProjectContext(root);
+  await discoveryContext.assertUsable();
 
-  const resolved = await resolveConfig(context, options.config);
+  const resolved = await resolveConfig(discoveryContext, options.config);
+  // Configuration is discovered before rules run; the context the rules use
+  // carries the include/exclude filters so they genuinely narrow every scan.
+  const context = new ProjectContext(root, {
+    include: resolved.config.include ?? [],
+    exclude: resolved.config.exclude ?? [],
+  });
   const { overrides, errors: overrideErrors } = validateOverrides(resolved.config);
   const errors = [...resolved.errors, ...overrideErrors, ...resolved.warnings];
 

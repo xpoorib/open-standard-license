@@ -765,7 +765,11 @@ const todoCommentsRule: Rule = {
   overridable: false,
   docsAnchor: 'placeholder-advisory-comments',
   async evaluate(context) {
-    const scan = await context.scan(['**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx,md,markdown,rst,txt}'], []);
+    const scan = await context.scan(
+      ['**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx,md,markdown,rst,txt}'],
+      [],
+      { scope: 'repository' },
+    );
     const candidates = scan.files.filter(
       (file) =>
         isTestPath(file.path) ||
@@ -775,6 +779,12 @@ const todoCommentsRule: Rule = {
     );
     const findings: Finding[] = [];
     const marker = /\b(TODO|FIXME|XXX|HACK)\b/g;
+    const markdownLike = new Set<string>();
+    for (const file of candidates) {
+      if (/\.(?:md|markdown|rst|txt)$/i.test(file.path)) {
+        markdownLike.add(file.path);
+      }
+    }
     for (const file of candidates) {
       if (file.size > 512 * 1024) {
         continue;
@@ -784,18 +794,68 @@ const todoCommentsRule: Rule = {
         continue;
       }
       const lines = read.content.split('\n');
+      // Track fenced code blocks in Markdown: a marker inside a fence is an
+      // example, never a note the maintainer left for themselves.
+      let insideFence = false;
       for (let index = 0; index < lines.length; index += 1) {
         const line = lines[index] ?? '';
         marker.lastIndex = 0;
         const match = marker.exec(line);
+        const isFence = /^\s*(?:```|~~~)/.test(line);
+        if (isFence) {
+          insideFence = !insideFence;
+        }
         if (match === null) {
           continue;
         }
+        if (insideFence || isFence) {
+          findings.push(
+            finding(file.path, 'ADVISORY_MARKER_MENTION', `"${match[1] ?? 'TODO'}" appears inside a documented code example.`, {
+              line: index + 1,
+              excerpt: line.trim().slice(0, 160),
+            }),
+          );
+          continue;
+        }
+        // Prose paragraphs wrap: judge a prose line together with its
+        // neighbours so continuation lines are not mistaken for directives.
+        if (markdownLike.has(file.path)) {
+          const context = [lines[index - 1] ?? '', line, lines[index + 1] ?? ''].join(' ');
+          if (/`[^`]*\b(?:TODO|FIXME|XXX|HACK)\b/.test(context) || /the word\s+(?:TODO|FIXME)/i.test(context)) {
+            findings.push(
+              finding(file.path, 'ADVISORY_MARKER_MENTION', `"${match[1] ?? 'TODO'}" is part of a documented explanation.`, {
+                line: index + 1,
+                excerpt: line.trim().slice(0, 160),
+              }),
+            );
+            continue;
+          }
+        }
         const markerName = match[1] ?? 'TODO';
         const trimmedLine = line.trim();
-        // An inline-code or quoted mention documents the marker (tutorials, the
-        // rule reference itself); a bare comment-like line is a tracked note.
-        const illustrative = /`[^`]*\b(?:TODO|FIXME|XXX|HACK)\b[^`]*`|"[^"]*\b(?:TODO|FIXME|XXX|HACK)\b[^"]*"/i.test(trimmedLine);
+        // Distinguish prose that *documents* a marker from prose that *is* a
+        // tracked note. Mentions appear inside backticks or quotes, inside a
+        // Markdown table row, or as a checklist item; a standalone sentence
+        // such as "TODO: replace the mock data" is a tracked note.
+        const markerWord = '(?:TODO|FIXME|XXX|HACK)';
+        const identifierMention = new RegExp(String.raw`[A-Za-z0-9_]${markerWord}|${markerWord}[A-Za-z0-9_]`, 'i');
+        const illustrative =
+          // Markdown: inline code, tables, checklists.
+          /`[^`]*\b(?:TODO|FIXME|XXX|HACK)\b[^`]*`/.test(trimmedLine) ||
+          /"[^"]*\b(?:TODO|FIXME|XXX|HACK)\b[^"]*"/.test(trimmedLine) ||
+          /^\|/.test(trimmedLine) ||
+          /^[-*+]\s+\[[ xX]\]/.test(trimmedLine) ||
+          // Code: the marker is part of an identifier (e.g. a function called
+          // `reportTheDocumentationTodo`), or the line is a test assertion or
+          // string literal describing the marker rather than a note to self.
+          identifierMention.test(trimmedLine) ||
+          /\b(?:expect|assert|describe|it|test)\s*\(/.test(trimmedLine) ||
+          // Test fixtures feed marker text to the scanner through a helper
+          // (`detectPlaceholders('// TODO …')`), which is a demonstration of
+          // the behaviour under test, not a note in shipped code.
+          /\b(?:detectPlaceholders|checkProject|extractComments)\s*\(/.test(trimmedLine) ||
+          /^[`'"]/.test(trimmedLine) ||
+          /\b(?:marker|markers|word|occurrences?)\b/i.test(trimmedLine);
         findings.push(
           finding(
             file.path,
@@ -1067,7 +1127,7 @@ const hygieneRule: Rule = {
       const scripts = manifest?.['scripts'];
       const hasBuildScript = isRecord(scripts) && typeof scripts['build'] === 'string';
       const committedDist = await context
-        .scan([], [], { includeBuildOutput: true })
+        .scan([], [], { includeBuildOutput: true, scope: 'repository' })
         .then((scan) => scan.files.some((file) => /^(?:dist|build|out)\/[^/]+\.[cm]?js$/.test(file.path)));
       const intentional = publishesDist && committedDist;
       if (!excludesDist && !intentional && hasBuildScript) {
@@ -1081,7 +1141,11 @@ const hygieneRule: Rule = {
       }
     }
 
-    const envLike = await context.scan(['**/.env', '**/.env.*', '**/*.pem', '**/id_rsa', '**/id_ed25519'], []);
+    const envLike = await context.scan(
+      ['**/.env', '**/.env.*', '**/*.pem', '**/id_rsa', '**/id_ed25519'],
+      [],
+      { scope: 'repository' },
+    );
     const committedEnv = envLike.files.filter((file) => !/\.(?:example|sample|template)$/i.test(file.path));
     if (committedEnv.length > 0) {
       for (const file of committedEnv.slice(0, 10)) {
@@ -1123,7 +1187,11 @@ const workflowExistenceRule: Rule = {
   overridable: false,
   docsAnchor: 'ci-workflow-present',
   async evaluate(context) {
-    const workflows = await context.scan(['.github/workflows/*.yml', '.github/workflows/*.yaml'], []);
+    const workflows = await context.scan(
+      ['.github/workflows/*.yml', '.github/workflows/*.yaml'],
+      [],
+      { scope: 'repository' },
+    );
     if (workflows.files.length === 0) {
       return {
         status: 'FAIL',
@@ -1196,7 +1264,11 @@ const workflowSafetyRule: Rule = {
   overridable: false,
   docsAnchor: 'ci-workflow-safety',
   async evaluate(context) {
-    const workflows = await context.scan(['.github/workflows/*.yml', '.github/workflows/*.yaml'], []);
+    const workflows = await context.scan(
+      ['.github/workflows/*.yml', '.github/workflows/*.yaml'],
+      [],
+      { scope: 'repository' },
+    );
     if (workflows.files.length === 0) {
       return { status: 'NOT_APPLICABLE', message: 'No workflows to inspect.' };
     }

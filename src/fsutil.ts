@@ -433,6 +433,12 @@ export interface WalkOptions {
   ignoreDirectories?: readonly string[];
   maxFiles?: number;
   signal?: AbortSignal;
+  /**
+   * Final say on whether a file is visited, applied after `include`/`exclude`.
+   * Used to let user configuration narrow a rule's scan without ever widening
+   * it: the rule's own patterns are the ceiling.
+   */
+  filter?: (relativePath: string) => boolean;
 }
 
 /**
@@ -496,6 +502,9 @@ export async function walkProject(
         continue;
       }
       if (includeMatchers.length > 0 && !includeMatchers.some((matcher) => matcher.test(relative))) {
+        continue;
+      }
+      if (options.filter !== undefined && !options.filter(relative)) {
         continue;
       }
 

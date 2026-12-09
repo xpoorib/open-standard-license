@@ -193,6 +193,8 @@ wins over discovery.
   change anything else are ignored and listed in `report.errors`.
 - Build output (`dist/`, `build/`, `out/`) is skipped by source scans. The hygiene rule performs a
   separate walk that includes build output when it needs to know whether a build is committed.
+- `include` narrows code scans only; repository-level evidence (license, CI, README) is always
+  scanned. `exclude` applies everywhere.
 - **Unknown ids/keys** are warnings; they never silently disappear.
 - The schema [`schema/oslrc.schema.json`](../schema/oslrc.schema.json) documents every key.
 

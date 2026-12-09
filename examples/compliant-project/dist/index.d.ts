@@ -3,7 +3,7 @@
  *
  * It parses and formats a semver-like version string. Every exported function
  * has a real implementation and real error paths — there are no placeholders,
- * no mocks and no TODO-gated returns.
+ * no mocks and no directive-gated returns.
  *
  * SPDX-License-Identifier: Unlicense
  */

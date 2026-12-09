@@ -94,8 +94,11 @@ jobs:
       - name: Lint, type check, test and build
         run: npm run verify
 
-      - name: Run the OSL checker in strict mode
-        run: npx tsx scripts/compliance.ts --strict --out "$RUNNER_TEMP"
+      # Same rationale as compliance.yml: the repository ships a negative
+      # fixture, so advisory warnings are expected; mandatory failures still
+      # abort the release.
+      - name: Run the OSL checker
+        run: npx tsx scripts/compliance.ts --out "$RUNNER_TEMP"
 
       - name: Build and inspect the publish artefact
         run: |

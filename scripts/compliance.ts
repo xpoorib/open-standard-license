@@ -16,6 +16,15 @@
  *
  * Exit code is the report's exit code (0 pass, 1 fail, 2 usage/config, 3 strict
  * warnings), so CI fails exactly when the checker fails.
+ *
+ * Why CI runs this without --strict: the repository ships a deliberately
+ * non-compliant example (`examples/non-compliant-project`) as a negative
+ * fixture, and one supported rule reports its markers as advisory warnings.
+ * Warnings therefore exist by design here and cannot be eliminated without
+ * deleting the fixture that proves the checker detects them. Mandatory rules
+ * still fail the build: a FAIL exits 1 with or without --strict. Repositories
+ * that do not ship a broken fixture should run the checker with --strict, which
+ * is what the documented integration recipes do.
  */
 
 import { mkdir, writeFile } from 'node:fs/promises';
