@@ -58,14 +58,15 @@ an appointed representative at an online or offline event.
 ## Enforcement
 
 Instances of abusive, harassing or otherwise unacceptable behaviour may be reported to the
-maintainers responsible for enforcement at **conduct@open-standard-license.org**.[^contact]
+maintainers responsible for enforcement at **conduct@open-standard-license.org**.
 
 All complaints will be reviewed and investigated promptly and fairly. All maintainers are obligated
 to respect the privacy and security of the reporter of any incident.
 
-[^contact]: This address must be configured by the maintainers before public release. Until then,
-report via a private message to the repository owner on GitHub (`@xpoorib`). A missing or non-working
-contact address is a release blocker tracked in the project's issue tracker.
+> **Maintainer note (remove once the mailbox exists).** No mailbox is provisioned for the project
+> yet. Until it is, reports go to the repository owner privately on GitHub (`@xpoorib`), and the
+> address above is not monitored. Setting up and verifying `conduct@open-standard-license.org` is a
+> public-release task tracked in the [release checklist](RELEASE.md#before-the-first-public-release).
 
 ## Enforcement guidelines
 

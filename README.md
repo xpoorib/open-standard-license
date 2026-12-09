@@ -153,6 +153,7 @@ specification: [`SPEC.md`](SPEC.md).
 | [`docs/ADOPTION.md`](docs/ADOPTION.md) | Migrating an existing project |
 | [`docs/FAQ.md`](docs/FAQ.md) | Questions and objections |
 | [`docs/REPORTING.md`](docs/REPORTING.md) | Reporting violations and security issues |
+| [`RELEASE.md`](RELEASE.md) | Release checklist and publication steps (including what is *not* yet done) |
 | [`CHANGELOG.md`](CHANGELOG.md) | Version history and conventions |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) · [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) · [`SECURITY.md`](SECURITY.md) | Community and security |
 

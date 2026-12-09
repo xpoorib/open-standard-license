@@ -226,6 +226,24 @@ describe('schema validation of reports', () => {
     }
   });
 
+  it('validates the documented configuration against oslrc.schema.json', async () => {
+    const { Ajv2020 } = await import('ajv/dist/2020.js');
+    const schema = JSON.parse(
+      await readFile(path.join(repositoryRoot, 'schema/oslrc.schema.json'), 'utf8'),
+    ) as object;
+    const ajv = new Ajv2020({ strict: false, logger: false });
+    const validate = ajv.compile(schema);
+    expect(validate({ rules: { 'repository/readme': 'off' } })).toBe(true);
+    expect(validate({ include: ['src/**'], exclude: ['**/*.test.ts'] })).toBe(true);
+    expect(validate({ rules: { 'repository/readme': 'nope' } })).toBe(false);
+    expect(validate({ unknownKey: true })).toBe(false);
+    expect(validate({ rules: { 'Not A Rule': 'off' } })).toBe(false);
+
+    // The real configuration in this repository must satisfy its own schema.
+    const repositoryConfig = JSON.parse(await readFile(path.join(repositoryRoot, 'osl.config.json'), 'utf8'));
+    expect(validate(repositoryConfig), JSON.stringify(validate.errors)).toBe(true);
+  });
+
   it('rejects a report with an unknown rule status', async () => {
     const schema = JSON.parse(
       await readFile(path.join(repositoryRoot, 'schema/report.schema.json'), 'utf8'),
