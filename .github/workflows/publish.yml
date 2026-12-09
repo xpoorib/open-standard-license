@@ -1,0 +1,128 @@
+# Publish to npm.
+#
+# Triggers ONLY on a published GitHub Release (or explicit manual dispatch).
+# Nothing is published automatically on merge or tag push: a Release is a
+# deliberate human action, and this workflow requires a second, independent
+# confirmation for manual runs.
+#
+# Credentials — choose one:
+#
+#   A. npm trusted publishing (OIDC, preferred, no stored secret)
+#      Configure on npmjs.com: package → Settings → Trusted publishing →
+#      GitHub Actions, repository "xpoorib/open-standard-license",
+#      workflow "publish.yml", environment "npm".
+#      Then no token exists anywhere. Requires `id-token: write`.
+#      Note: the very first publish of a brand-new package cannot use OIDC
+#      (the package must exist to configure trusted publishing); bootstrap with
+#      method B, then switch.
+#
+#   B. NPM_TOKEN secret (bootstrap / fallback)
+#      Create a granular automation token limited to this package with publish
+#      rights, store it as the `NPM_TOKEN` secret in the `npm` environment.
+#      The token is mapped to NODE_AUTH_TOKEN only for the publish step, never
+#      echoed, never written to a file tracked by git.
+#
+# Both paths build from source, verify the tarball, and publish with provenance.
+
+name: Publish
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type "publish" to confirm a manual release of package.json#version'
+        required: true
+        type: string
+      dry-run:
+        description: 'Build and verify the tarball without publishing'
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish open-standard-license
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Check out the release tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Set up Node.js and the npm registry
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+          registry-url: 'https://registry.npmjs.org'
+
+      - name: Refuse accidental manual publication
+        if: github.event_name == 'workflow_dispatch' && inputs.confirm != 'publish'
+        run: |
+          echo "::error::Manual dispatch requires confirm=publish. Nothing was published."
+          exit 1
+
+      - name: Verify the tag matches package.json
+        if: github.event_name == 'release'
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          version=$(node -p "require('./package.json').version")
+          if [ "$tag" != "$version" ]; then
+            echo "::error::Release tag '$GITHUB_REF_NAME' does not match package.json version '$version'."
+            exit 1
+          fi
+          echo "Publishing $version from tag $GITHUB_REF_NAME."
+
+      - name: Install dependencies without running lifecycle scripts
+        run: npm ci --ignore-scripts
+
+      - name: Lint, type check, test and build
+        run: npm run verify
+
+      - name: Run the OSL checker in strict mode
+        run: npx tsx scripts/compliance.ts --strict --out "$RUNNER_TEMP"
+
+      - name: Build and inspect the publish artefact
+        run: |
+          npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP"
+          tarball=$(ls "$RUNNER_TEMP"/open-standard-license-*.tgz)
+          echo "TARBALL=$tarball" >> "$GITHUB_ENV"
+          tar -tzf "$tarball" | sort
+          for expected in package/dist/esm/index.js package/dist/cjs/index.js package/dist/types/index.d.ts package/LICENSE package/package.json; do
+            tar -tzf "$tarball" | grep -qx "$expected" || { echo "::error::Missing $expected in tarball"; exit 1; }
+          done
+
+      - name: Upload the package tarball as a build artefact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: npm-package
+          path: ${{ env.TARBALL }}
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Publish to npm (trusted publishing / OIDC)
+        if: github.event_name == 'release' || inputs.dry-run == false
+        env:
+          # When trusted publishing is configured, npm exchanges the OIDC token
+          # for a short-lived publish token; NODE_AUTH_TOKEN is then unused.
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npm publish "$TARBALL" --access public --provenance
+
+      - name: Dry run summary
+        if: github.event_name == 'workflow_dispatch' && inputs.dry-run == true
+        run: echo "Dry run complete. The tarball was built and verified but not published."

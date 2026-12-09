@@ -1,0 +1,29 @@
+{
+  "name": "osl-example-compliant",
+  "version": "1.0.0",
+  "description": "A minimal, genuine JavaScript library that passes every OSL rule. Used as a positive fixture by the test suite and as a template for adopters.",
+  "license": "Unlicense",
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    }
+  },
+  "files": [
+    "dist",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "node --test"
+  },
+  "devDependencies": {}
+}

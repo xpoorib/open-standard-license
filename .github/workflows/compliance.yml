@@ -1,0 +1,89 @@
+# OSL compliance for this repository.
+#
+# What it does:
+#   1. builds the package (so the package's own exports/types resolve),
+#   2. runs the checker against this repository (strict),
+#   3. writes a JSON report and a Markdown job summary,
+#   4. uploads the report as an artefact,
+#   5. runs the test suite (compliance must never pass on broken code).
+#
+# Pinning: every third-party action is pinned to a commit SHA with a version
+# comment, because ci/workflow-safety requires it and because mutable tags are a
+# supply-chain risk. Dependabot keeps the pins current.
+
+name: Compliance
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: compliance-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compliance:
+    name: OSL compliance
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Install dependencies without running lifecycle scripts
+        run: npm ci --ignore-scripts
+
+      - name: Build the package (ESM + CJS + declarations)
+        run: npm run build
+
+      - name: Run the OSL checker on this repository (strict)
+        run: npx tsx scripts/compliance.ts --strict --out .
+
+      - name: Publish the Markdown report to the job summary
+        if: always()
+        run: |
+          if [ -f osl-report.md ]; then
+            cat osl-report.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "No report was produced; the compliance step failed before writing one." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload the machine-readable compliance report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: osl-report
+          path: |
+            osl-report.json
+            osl-report.md
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Run the automated test suite
+        run: npm test
+
+      - name: Verify that a packed tarball contains the promised files
+        run: |
+          npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP"
+          tarball=$(ls "$RUNNER_TEMP"/open-standard-license-*.tgz)
+          tar -tzf "$tarball" > "$RUNNER_TEMP/contents.txt"
+          for expected in package/dist/esm/index.js package/dist/cjs/index.js package/dist/types/index.d.ts package/LICENSE package/README.md package/schema/report.schema.json; do
+            if ! grep -qx "$expected" "$RUNNER_TEMP/contents.txt"; then
+              echo "::error::Packed tarball is missing $expected"
+              exit 1
+            fi
+          done
+          echo "Packed tarball contains every required artefact."

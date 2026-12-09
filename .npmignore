@@ -1,0 +1,15 @@
+# The published package is restricted by "files" in package.json; this file
+# keeps local `npm pack` output clean if that list changes.
+
+# Sources and tooling are not needed by consumers; dist/ ships compiled code.
+src/
+tests/
+scripts/
+examples/
+docs/
+schema/
+.github/
+vitest.config.ts
+eslint.config.js
+tsconfig*.json
+.osl-out/

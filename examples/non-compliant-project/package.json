@@ -1,0 +1,15 @@
+{
+  "name": "OSL Bad Example!",
+  "version": "1.0",
+  "license": "MIT",
+  "private": false,
+  "dependencies": {
+    "left-pad": "file:../left-pad",
+    "legacy-helper": "http://example.com/legacy-helper.tgz"
+  },
+  "exports": {
+    ".": {
+      "import": "./dist/index.js"
+    }
+  }
+}

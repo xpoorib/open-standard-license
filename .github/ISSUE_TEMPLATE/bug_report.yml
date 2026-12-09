@@ -1,0 +1,56 @@
+name: Bug report
+description: The checker produced a wrong result, crashed, or behaved unexpectedly.
+title: '[bug]: '
+labels: ['bug', 'triage']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. A **false PASS or false FAIL** is treated as a bug of the highest
+        priority: the tool's entire value is that its verdicts can be trusted.
+
+        Please do **not** paste secrets or private source. If you need to share a reproduction
+        privately, mention that and a maintainer will arrange a private channel.
+  - type: input
+    id: version
+    attributes:
+      label: Checker version
+      description: Output of `npx open-standard-license version`, or `tool.version` from a report.
+      placeholder: 'open-standard-license 1.0.0 (OSL standard 1.0.0)'
+    validations:
+      required: true
+  - type: input
+    id: node
+    attributes:
+      label: Node.js version
+      placeholder: v24.13.0
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Type of problem
+      options:
+        - False FAIL (a compliant project failed)
+        - False PASS (a non-compliant project passed)
+        - Crash or unhandled error
+        - Wrong/confusing message or finding location
+        - CLI/configuration behaviour
+        - Documentation
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction
+      description: Exact command, and the smallest file tree that reproduces the result.
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected and actual result
+      description: Include the rule id and finding code from the report.
+    validations:
+      required: true

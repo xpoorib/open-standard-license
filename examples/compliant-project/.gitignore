@@ -1,0 +1,6 @@
+node_modules/
+coverage/
+.env
+
+# dist/ is intentionally NOT ignored: the compiled output is committed so the
+# example's declared exports resolve in a fresh clone without a build step.

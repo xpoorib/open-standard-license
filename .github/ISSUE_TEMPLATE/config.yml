@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security vulnerability
+    url: https://github.com/xpoorib/open-standard-license/security/advisories/new
+    about: Report vulnerabilities privately, never in a public issue.
+  - name: Question or idea
+    url: https://github.com/xpoorib/open-standard-license/discussions
+    about: Ask about adopting OSL or discuss a rule change.

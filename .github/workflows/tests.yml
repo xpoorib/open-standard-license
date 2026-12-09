@@ -1,0 +1,120 @@
+# Test matrix: supported Node.js versions, lint, type checking, unit and
+# integration tests, coverage, and smoke tests of the built CLI (ESM and CJS).
+#
+# Compliance itself runs in compliance.yml; this workflow is the quality gate
+# that must pass alongside it. The OSL checker run at the end of the matrix job
+# makes that relationship explicit and fails the build if the repository stops
+# being OSL-compliant on any supported Node.js version.
+#
+# Node.js versions are the active LTS lines as of the project's release:
+#   22.x (maintenance LTS), 24.x (active LTS), 26.x (current).
+# The engines field accepts >=22.12.0; 22 is the minimum supported version.
+
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Node ${{ matrix.node }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['22.12.0', '24', '26']
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js ${{ matrix.node }}
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+
+      - name: Install dependencies without running lifecycle scripts
+        run: npm ci --ignore-scripts
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Unit, integration, negative and edge-case tests
+        run: npm test
+
+      - name: Build ESM, CommonJS and declarations
+        run: npm run build
+
+      - name: OSL compliance (all supported Node.js versions)
+        run: node dist/esm/cli.js check --strict --format json --output osl-report.json
+
+      - name: Smoke-test the CLI (ESM build)
+        run: |
+          node dist/esm/cli.js version
+          node dist/esm/cli.js check --root examples/compliant-project --strict
+          node dist/esm/cli.js check --root examples/compliant-project --format json > /tmp/report.json
+          node -e "const r = require('/tmp/report.json');
+          if (r.summary.status !== 'PASS') { console.error(r.summary); process.exit(1); }"
+
+      - name: Smoke-test the CLI (CommonJS consumer)
+        run: |
+          node -e "const { checkProject } = require('./dist/cjs/index.js');
+          checkProject({ root: 'examples/compliant-project' }).then((r) => {
+            if (r.summary.status !== 'PASS') { console.error(r.summary); process.exit(1); }
+            console.log('CJS API OK:', r.summary.status);
+          });"
+
+      - name: Verify the non-compliant example fails
+        run: |
+          if node dist/esm/cli.js check --root examples/non-compliant-project --format json > /tmp/bad.json; then
+            echo "::error::The non-compliant example passed; the negative test is not doing its job."
+            exit 1
+          fi
+          node -e "const r = require('/tmp/bad.json'); const failed = r.rules.filter((x) => x.status === 'FAIL').map((x) => x.id); console.log('Failing rules:', failed.join(', ')); if (!failed.includes('license/file-present') || !failed.includes('placeholder/production-code')) process.exit(1);"
+
+  coverage:
+    name: Coverage
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Install dependencies without running lifecycle scripts
+        run: npm ci --ignore-scripts
+
+      - name: Run tests with coverage
+        run: npm run test:coverage
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage
+          path: coverage/
+          if-no-files-found: warn
+          retention-days: 14

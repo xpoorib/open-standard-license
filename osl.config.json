@@ -1,0 +1,8 @@
+{
+  "$schema": "./schema/oslrc.schema.json",
+  "exclude": ["osl-report.json", "osl-report.md"],
+  "rules": {
+    "repository/readme": "warn",
+    "repository/ignore-and-secrets": "warn"
+  }
+}

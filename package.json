@@ -1,0 +1,85 @@
+{
+  "name": "open-standard-license",
+  "version": "1.0.0",
+  "description": "Open Standard License (OSL): an open compliance standard and verification engine for JavaScript and TypeScript projects, built on the Unlicense.",
+  "keywords": [
+    "license",
+    "unlicense",
+    "public-domain",
+    "open-source",
+    "compliance",
+    "standard",
+    "cli",
+    "typescript",
+    "javascript"
+  ],
+  "license": "Unlicense",
+  "author": "OSL contributors",
+  "homepage": "https://github.com/xpoorib/open-standard-license#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/xpoorib/open-standard-license.git"
+  },
+  "bugs": {
+    "url": "https://github.com/xpoorib/open-standard-license/issues"
+  },
+  "type": "module",
+  "main": "./dist/cjs/index.js",
+  "module": "./dist/esm/index.js",
+  "types": "./dist/types/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/types/index.d.ts",
+      "import": "./dist/esm/index.js",
+      "require": "./dist/cjs/index.js"
+    },
+    "./package.json": "./package.json",
+    "./schema/report.schema.json": "./schema/report.schema.json",
+    "./schema/oslrc.schema.json": "./schema/oslrc.schema.json"
+  },
+  "bin": {
+    "osl": "./dist/esm/cli.js",
+    "open-standard-license": "./dist/esm/cli.js"
+  },
+  "files": [
+    "dist",
+    "schema",
+    "LICENSE",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\"",
+    "build": "npm run clean && npm run build:esm && npm run build:cjs && npm run build:types && node scripts/postbuild.mjs",
+    "build:esm": "tsc -p tsconfig.build.esm.json",
+    "build:cjs": "tsc -p tsconfig.build.cjs.json",
+    "build:types": "tsc -p tsconfig.build.types.json",
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "compliance": "tsx scripts/compliance.ts",
+    "verify": "npm run lint && npm run typecheck && npm run test && npm run build",
+    "prepack": "npm run build",
+    "prepublishOnly": "npm run verify"
+  },
+  "dependencies": {
+    "yaml": "2.9.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/node": "22.20.7",
+    "@vitest/coverage-v8": "5.1.2",
+    "ajv": "8.20.0",
+    "eslint": "10.16.0",
+    "globals": "17.15.0",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.75.0",
+    "vitest": "5.1.2"
+  }
+}

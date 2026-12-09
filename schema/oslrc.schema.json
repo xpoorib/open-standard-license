@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/xpoorib/open-standard-license/main/schema/oslrc.schema.json",
+  "title": "Open Standard License configuration",
+  "description": "Configuration for osl.config.json or the `osl` field of package.json.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "include": {
+      "type": "array",
+      "items": { "type": "string", "maxLength": 256 },
+      "description": "Globs limiting which files are scanned. Empty/absent means the rule's defaults."
+    },
+    "exclude": {
+      "type": "array",
+      "items": { "type": "string", "maxLength": 256 },
+      "description": "Globs removed from every scan."
+    },
+    "rules": {
+      "type": "object",
+      "description": "Per-rule overrides. Only overridable rules (repository/readme, repository/ignore-and-secrets) are honoured; attempts on locked rules are reported.",
+      "propertyNames": {
+        "pattern": "^[a-z][a-z-]*/[a-z][a-z-]*$"
+      },
+      "additionalProperties": { "enum": ["off", "warn", "fail"] }
+    }
+  }
+}

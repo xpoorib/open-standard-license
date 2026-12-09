@@ -1,0 +1,44 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+build/
+out/
+*.tsbuildinfo
+# The example project ships its compiled output so that it is self-contained
+# and its declared exports resolve in a fresh clone (it doubles as a fixture).
+!examples/compliant-project/dist/
+
+# Test and coverage artefacts
+coverage/
+.nyc_output/
+*.lcov
+
+# OSL reports (generated locally and in CI, uploaded as workflow artefacts)
+osl-report.json
+osl-report.md
+osl-report.html
+.osl-out/
+
+# Environment and credentials — never commit these
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.npmrc
+.ssh/
+
+# Editor and OS noise
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+*.swp
+
+# Logs
+*.log
+npm-debug.log*
